@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dataverse</title>
+<meta name="description" content="Daten aus Microsoft Dataverse ansehen, bearbeiten und auswerten">
+<meta name="theme-color" content="#f5a524">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<style>
+  :root {
+    --bg: #fbf8f1; --surface: #ffffff; --surface-2: #f4efe3; --text: #2b2418; --muted: #7a6f5c;
+    --border: #e6dcc6; --accent: #e8951a; --accent-strong: #c47706; --accent-text: #ffffff;
+    --bar: #d9850f; --grid: #ece4d2;
+    --danger: #c0392b; --ok: #2e7d4f; --shadow: 0 1px 2px rgba(60,40,0,.06), 0 4px 16px rgba(60,40,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17140f; --surface: #221e17; --surface-2: #2c271e; --text: #f2ead9; --muted: #a89d87;
+      --border: #3a3326; --accent: #f5a524; --accent-strong: #ffb84a; --accent-text: #1d1503;
+      --bar: #f5a524; --grid: #332d22;
+      --danger: #ef6b5e; --ok: #5fc58a; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; display: flex; align-items: center; gap: 6px; }
+  header h1 { font-size: 19px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px calc(48px + env(safe-area-inset-bottom)); }
+  a { color: var(--accent-strong); }
+  button, .btn { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 12px; padding: 8px 14px; cursor: pointer; min-height: 42px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .btn-danger { color: var(--danger); }
+  .btn-ghost { background: transparent; border-color: transparent; }
+  .btn-small { min-height: 34px; padding: 4px 10px; font-size: 14px; border-radius: 10px; }
+  .icon-btn { padding: 6px 10px; min-width: 42px; font-size: 19px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
+  .card h2 { font-size: 17px; margin: 0 0 10px; }
+  .muted { color: var(--muted); } .small { font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; min-width: 160px; }
+  .hidden { display: none !important; }
+  input, textarea, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; min-height: 42px; width: 100%; }
+  input[type=checkbox] { width: auto; min-height: 0; }
+  textarea { min-height: 90px; resize: vertical; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label.field { display: block; margin-bottom: 12px; }
+  label.field > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  .req { color: var(--danger); }
+  .banner { border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+  .banner.err { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); white-space: pre-wrap; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  code { background: var(--surface-2); padding: 1px 5px; border-radius: 6px; word-break: break-all; }
+  ol.steps { padding-left: 20px; margin: 6px 0; } ol.steps li { margin-bottom: 6px; }
+
+  .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .tcard { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px; cursor: pointer; text-decoration: none; color: var(--text); }
+  .tcard:hover { border-color: var(--accent); }
+  .tcard .tname { flex: 1; min-width: 0; } .tcard .tname b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tcard .tname small { color: var(--muted); font-size: 12px; }
+  .star { border: none; background: none; min-height: 0; padding: 4px; font-size: 18px; color: var(--muted); }
+  .star.on { color: var(--accent); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; min-height: 36px; padding: 4px 12px; font-size: 14px; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.data th, table.data td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  table.data th { background: var(--surface-2); position: sticky; top: 0; white-space: nowrap; cursor: pointer; user-select: none; font-weight: 600; }
+  table.data td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.data tbody tr { cursor: pointer; } table.data tbody tr:hover { background: var(--surface-2); }
+  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sortmark { color: var(--accent-strong); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 16px; }
+  .form-grid .wide { grid-column: 1 / -1; }
+  .lookup { position: relative; }
+  .lookup .lk-row { display: flex; gap: 6px; }
+  .lookup .lk-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: var(--shadow); max-height: 260px; overflow: auto; margin-top: 2px; }
+  .lookup .lk-list div { padding: 8px 10px; cursor: pointer; } .lookup .lk-list div:hover { background: var(--surface-2); }
+  .readonly-list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; }
+  .readonly-list dt { color: var(--muted); } .readonly-list dd { margin: 0; word-break: break-word; }
+
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; min-width: 150px; }
+  .kpi .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; } .kpi .l { font-size: 13px; color: var(--muted); }
+  .hbars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr max-content; gap: 2px 10px; align-items: center; font-size: 14px; }
+  .hbars .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .hbars .track { height: 22px; display: flex; align-items: center; }
+  .hbars .bar { height: 16px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbars .val { font-variant-numeric: tabular-nums; text-align: right; }
+  .hbars .hit { display: contents; } .hbars .hit:hover > * { background: var(--surface-2); }
+  .cols { position: relative; height: 260px; display: flex; align-items: flex-end; gap: 2px; padding: 0 0 0 44px; border-bottom: 1px solid var(--muted); }
+  .cols .col { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; min-width: 4px; cursor: default; position: relative; z-index: 1; }
+  .cols .col:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+  .cols .col .bar { width: 100%; max-width: 40px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .cols .gl { position: absolute; left: 44px; right: 0; border-top: 1px solid var(--grid); }
+  .cols .gl span { position: absolute; left: -44px; width: 40px; text-align: right; top: -9px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .xlabels { display: flex; gap: 2px; padding-left: 44px; font-size: 12px; color: var(--muted); }
+  .xlabels span { flex: 1; text-align: center; min-width: 4px; overflow: hidden; white-space: nowrap; }
+  #tip { position: fixed; z-index: 50; pointer-events: none; background: var(--text); color: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow); }
+
+  #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; max-width: 90vw; box-shadow: var(--shadow); }
+  dialog { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); max-width: 560px; width: 92vw; padding: 16px; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .checklist { max-height: 55vh; overflow: auto; display: grid; gap: 2px; margin: 10px 0; }
+  .checklist label { display: flex; gap: 8px; align-items: center; padding: 4px 2px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="btn btn-ghost icon-btn hidden" aria-label="Zurück">‹</button>
+  <h1 id="title">Dataverse</h1>
+  <button id="settingsBtn" class="btn btn-ghost icon-btn" aria-label="Einstellungen" title="Einstellungen">⚙️</button>
+</header>
+<main id="view"></main>
+<div id="toast" class="hidden"></div>
+<div id="tip" class="hidden"></div>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+/* ---------- Hilfsfunktionen ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, def = "") { try { const v = localStorage.getItem("dvfe." + k); return v === null ? def : v; } catch { return def; } },
+  set(k, v) { try { if (v === "" || v == null) localStorage.removeItem("dvfe." + k); else localStorage.setItem("dvfe." + k, v); } catch {} },
+  json(k, def) { try { return JSON.parse(store.get(k, "")) ?? def; } catch { return def; } },
+};
+const nf = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+const label = (dn, fallback) => dn?.UserLocalizedLabel?.Label || dn?.LocalizedLabels?.[0]?.Label || fallback;
+const FV = "@OData.Community.Display.V1.FormattedValue";
+let toastTimer = null;
+function toast(msg, ms = 3000) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
+}
+const spinner = (txt = "Lädt …") => `<p class="muted"><span class="spinner"></span> ${esc(txt)}</p>`;
+const errBox = (e) => `<div class="banner err">${esc(e?.message || e)}</div>`;
+const odStr = (s) => String(s).replace(/'/g, "''");
+
+/* ---------- Einstellungen ---------- */
+const cfg = {
+  get env() { return store.get("env").replace(/\/+$/, ""); },
+  get clientId() { return store.get("clientId").trim(); },
+  get tenant() { return store.get("tenant").trim() || "organizations"; },
+};
+const configured = () => !!(cfg.env && cfg.clientId);
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+const authBase = () => `https://login.microsoftonline.com/${encodeURIComponent(cfg.tenant)}/oauth2/v2.0`;
+const scopes = () => `${cfg.env}/user_impersonation offline_access openid profile`;
+
+/* ---------- Anmeldung (OAuth 2.0 mit PKCE, ohne Bibliothek) ---------- */
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const randStr = (n = 48) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+const tokens = () => store.json("tokens", null);
+const loggedIn = () => !!(tokens()?.refresh || tokens()?.access);
+function needLogin() { const e = new Error("Bitte melde dich bei Microsoft an."); e.needLogin = true; return e; }
+
+async function login() {
+  if (!configured()) { location.hash = "#/settings"; return; }
+  const verifier = randStr(48), state = randStr(16);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  store.set("pkce", JSON.stringify({ verifier, state, hash: location.hash && location.hash !== "#/settings" ? location.hash : "#/" }));
+  const p = new URLSearchParams({ client_id: cfg.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
+    scope: scopes(), state, code_challenge: challenge, code_challenge_method: "S256" });
+  const hint = store.get("loginHint"); if (hint) p.set("login_hint", hint);
+  location.href = authBase() + "/authorize?" + p;
+}
+function saveTokens(data) {
+  const old = tokens() || {};
+  store.set("tokens", JSON.stringify({ access: data.access_token, refresh: data.refresh_token || old.refresh || null,
+    exp: Date.now() + ((data.expires_in || 3600) - 120) * 1000, env: cfg.env }));
+  if (data.id_token) {
+    try {
+      const p = JSON.parse(decodeURIComponent(escape(atob(data.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
+      store.set("account", p.name || p.preferred_username || "");
+      if (p.preferred_username) store.set("loginHint", p.preferred_username);
+    } catch {}
+  }
+}
+async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return;
+  const pk = store.json("pkce", null); store.set("pkce", "");
+  history.replaceState(null, "", redirectUri() + (pk?.hash || "#/"));
+  if (!pk || q.get("state") !== pk.state) { toast("Die Anmeldung wurde abgebrochen."); return; }
+  if (q.has("error")) { if (q.get("error") !== "access_denied") toast("Anmeldung fehlgeschlagen: " + String(q.get("error_description") || q.get("error")).slice(0, 200), 7000); return; }
+  try {
+    const res = await fetch(authBase() + "/token", { method: "POST", body: new URLSearchParams({ client_id: cfg.clientId, grant_type: "authorization_code",
+      code: q.get("code"), redirect_uri: redirectUri(), code_verifier: pk.verifier, scope: scopes() }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast("Anmeldung fehlgeschlagen: " + String(data.error_description || res.status).slice(0, 200), 7000); return; }
+    saveTokens(data);
+  } catch { toast("Keine Verbindung zu Microsoft.", 4000); }
+}
+async function accessToken(force = false) {
+  const t = tokens(); if (!t || t.env !== cfg.env) throw needLogin();
+  if (!force && t.access && Date.now() < t.exp) return t.access;
+  if (!t.refresh) throw needLogin();
+  let res;
+  try { res = await fetch(authBase() + "/token", { method: "POST", body: new URLSearchParams({ client_id: cfg.clientId, grant_type: "refresh_token", refresh_token: t.refresh, scope: scopes() }) }); }
+  catch { throw new Error("Keine Verbindung zu Microsoft."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { store.set("tokens", ""); throw needLogin(); }
+  saveTokens(data);
+  return data.access_token;
+}
+function logout() { for (const k of ["tokens", "account", "pkce"]) store.set(k, ""); clearCaches(); }
+
+/* ---------- Dataverse Web API ---------- */
+async function dv(path, { method = "GET", json, headers = {} } = {}) {
+  for (let i = 0; i < 2; i++) {
+    const token = await accessToken(i > 0);
+    const h = { Authorization: "Bearer " + token, Accept: "application/json", "OData-MaxVersion": "4.0", "OData-Version": "4.0",
+      Prefer: 'odata.include-annotations="*"', ...headers };
+    let body;
+    if (json !== undefined) { h["Content-Type"] = "application/json; charset=utf-8"; body = JSON.stringify(json); }
+    let res;
+    const url = path.startsWith("http") ? path : `${cfg.env}/api/data/v9.2/${path}`;
+    try { res = await fetch(url, { method, headers: h, body }); }
+    catch { throw new Error("Keine Verbindung zu Dataverse. Stimmt die Umgebungs-URL?"); }
+    if (res.status === 401 && i === 0) continue;
+    if (!res.ok) {
+      let msg = ""; try { msg = (await res.json())?.error?.message || ""; } catch {}
+      if (res.status === 401) throw needLogin();
+      throw new Error(`Dataverse meldet Fehler ${res.status}${msg ? ":\n" + msg.slice(0, 400) : ""}`);
+    }
+    return res;
+  }
+}
+const dvJson = async (path, opts) => { const r = await dv(path, opts); return r.status === 204 ? null : r.json(); };
+
+/* ---------- Metadaten ---------- */
+let tablesCache = null; const metaCache = {};
+function clearCaches() { tablesCache = null; for (const k in metaCache) delete metaCache[k]; sessionStorage.removeItem("dvfe.tables"); }
+async function loadTables(force = false) {
+  if (!force && tablesCache) return tablesCache;
+  const key = "dvfe.tables";
+  if (!force) { try { const c = JSON.parse(sessionStorage.getItem(key)); if (c?.env === cfg.env) return (tablesCache = c.list); } catch {} }
+  const d = await dvJson("EntityDefinitions?$select=LogicalName,EntitySetName,DisplayName,DisplayCollectionName,PrimaryIdAttribute,PrimaryNameAttribute,IsCustomEntity&$filter=IsValidForAdvancedFind eq true and IsIntersect eq false");
+  const list = d.value.filter((e) => e.EntitySetName).map((e) => ({
+    ln: e.LogicalName, set: e.EntitySetName, pid: e.PrimaryIdAttribute, pname: e.PrimaryNameAttribute, custom: e.IsCustomEntity,
+    name: label(e.DisplayName, e.LogicalName), plural: label(e.DisplayCollectionName, label(e.DisplayName, e.LogicalName)),
+  })).sort((a, b) => a.plural.localeCompare(b.plural, "de"));
+  tablesCache = list;
+  try { sessionStorage.setItem(key, JSON.stringify({ env: cfg.env, list })); } catch {}
+  return list;
+}
+const LOOKUPS = new Set(["Lookup", "Customer", "Owner"]);
+const NUMERIC = new Set(["Integer", "BigInt", "Decimal", "Double", "Money"]);
+const EDITABLE = new Set(["String", "Memo", "Integer", "BigInt", "Decimal", "Double", "Money", "Boolean", "DateTime", "Picklist", "Lookup", "Customer"]);
+const GROUPABLE = new Set(["Picklist", "Boolean", "State", "Status", "Lookup", "Customer", "Owner", "DateTime", "String"]);
+const SYSTEM_COLS = new Set(["createdon", "modifiedon", "createdby", "modifiedby", "ownerid", "statecode", "statuscode", "owningbusinessunit", "createdonbehalfby", "modifiedonbehalfby", "versionnumber", "overriddencreatedon", "importsequencenumber", "timezoneruleversionnumber", "utcconversiontimezonecode", "owninguser", "owningteam"]);
+
+async function tableMeta(ln) {
+  if (metaCache[ln]) return metaCache[ln];
+  const base = `EntityDefinitions(LogicalName='${odStr(ln)}')`;
+  const [ent, attrs, picks, dts, rels] = await Promise.all([
+    dvJson(`${base}?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName,DisplayCollectionName`),
+    dvJson(`${base}/Attributes?$select=LogicalName,AttributeType,AttributeTypeName,DisplayName,IsValidForRead,IsValidForCreate,IsValidForUpdate,RequiredLevel,AttributeOf,IsPrimaryId,IsPrimaryName,IsCustomAttribute`),
+    dvJson(`${base}/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options),GlobalOptionSet($select=Options)`),
+    dvJson(`${base}/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior`),
+    dvJson(`${base}/ManyToOneRelationships?$select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName`),
+  ]);
+  const options = {}; for (const p of picks.value) options[p.LogicalName] = (p.OptionSet?.Options || p.GlobalOptionSet?.Options || []).map((o) => ({ value: o.Value, label: label(o.Label, String(o.Value)) }));
+  const dt = {}; for (const d of dts.value) dt[d.LogicalName] = { format: d.Format, behavior: d.DateTimeBehavior?.Value };
+  const targets = {}; for (const r of rels.value) (targets[r.ReferencingAttribute] ||= []).push({ ln: r.ReferencedEntity, nav: r.ReferencingEntityNavigationPropertyName });
+  const cols = attrs.value.filter((a) => a.IsValidForRead && !a.AttributeOf && a.AttributeType !== "CalendarRules" && a.AttributeType !== "PartyList"
+      && a.AttributeType !== "ManagedProperty" && a.AttributeType !== "EntityName" && (a.AttributeType !== "Virtual" || a.AttributeTypeName?.Value === "MultiSelectPicklistType")
+      && (a.AttributeType !== "Uniqueidentifier" || a.IsPrimaryId))
+    .map((a) => {
+      const type = a.AttributeType;
+      const c = { ln: a.LogicalName, type, name: label(a.DisplayName, a.LogicalName), sel: LOOKUPS.has(type) ? `_${a.LogicalName}_value` : a.LogicalName,
+        create: a.IsValidForCreate, update: a.IsValidForUpdate, required: ["ApplicationRequired", "SystemRequired"].includes(a.RequiredLevel?.Value),
+        primaryId: a.IsPrimaryId, primaryName: a.IsPrimaryName, custom: a.IsCustomAttribute, options: options[a.LogicalName], dt: dt[a.LogicalName],
+        targets: targets[a.LogicalName] || [] };
+      c.editable = !c.primaryId && EDITABLE.has(type) && (!LOOKUPS.has(type) || c.targets.length > 0);
+      return c;
+    }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const m = { ln, set: ent.EntitySetName, pid: ent.PrimaryIdAttribute, pname: ent.PrimaryNameAttribute,
+    name: label(ent.DisplayName, ln), plural: label(ent.DisplayCollectionName, label(ent.DisplayName, ln)), cols, col: Object.fromEntries(cols.map((c) => [c.ln, c])) };
+  return (metaCache[ln] = m);
+}
+async function targetInfo(ln) {
+  const t = (await loadTables().catch(() => [])).find((x) => x.ln === ln);
+  if (t) return t;
+  const e = await dvJson(`EntityDefinitions(LogicalName='${odStr(ln)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName`);
+  return { ln, set: e.EntitySetName, pid: e.PrimaryIdAttribute, pname: e.PrimaryNameAttribute, name: label(e.DisplayName, ln) };
+}
+
+/* ---------- Werte anzeigen ---------- */
+function display(row, c) {
+  const raw = row[c.sel];
+  if (raw === null || raw === undefined) return "";
+  const f = row[c.sel + FV];
+  if (f !== undefined) return f;
+  if (typeof raw === "boolean") return raw ? "Ja" : "Nein";
+  if (c.type === "DateTime" && /^\d{4}-\d\d-\d\d/.test(raw)) {
+    if (raw.length <= 10 || c.dt?.format === "DateOnly") return new Date(raw.slice(0, 10) + "T00:00").toLocaleDateString("de-DE");
+    return new Date(raw).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+  }
+  if (typeof raw === "number") return nf.format(raw);
+  return String(raw);
+}
+
+/* ---------- Routing ---------- */
+function route() {
+  const parts = (location.hash.replace(/^#\/?/, "") || "").split("/").map(decodeURIComponent);
+  if (parts[0] === "settings") return { view: "settings" };
+  if (parts[0] === "t" && parts[1]) {
+    if (parts[2] === "r" && parts[3]) return { view: "record", ln: parts[1], id: parts[3] };
+    if (parts[2] === "new") return { view: "record", ln: parts[1], id: null };
+    if (parts[2] === "chart") return { view: "chart", ln: parts[1] };
+    return { view: "list", ln: parts[1] };
+  }
+  return { view: "tables" };
+}
+function setChrome(title, back = null) {
+  $("#title").textContent = title; document.title = title === "Dataverse" ? title : title + " · Dataverse";
+  $("#backBtn").classList.toggle("hidden", !back); $("#backBtn").dataset.to = back || "";
+}
+$("#backBtn").addEventListener("click", () => { location.hash = $("#backBtn").dataset.to || "#/"; });
+$("#settingsBtn").addEventListener("click", () => { location.hash = "#/settings"; });
+let renderSeq = 0;
+async function render() {
+  const r = route(), seq = ++renderSeq, v = $("#view");
+  if (r.view !== "settings" && (!configured() || !loggedIn())) return renderSettings();
+  try {
+    if (r.view === "settings") return renderSettings();
+    if (r.view === "tables") return await renderTables(seq);
+    if (r.view === "list") return await renderList(r.ln, seq);
+    if (r.view === "record") return await renderRecord(r.ln, r.id, seq);
+    if (r.view === "chart") return await renderChart(r.ln, seq);
+  } catch (e) {
+    if (seq !== renderSeq) return;
+    if (e.needLogin) { v.innerHTML = `<div class="banner">${esc(e.message)}</div><button class="btn btn-primary" id="reLogin">Anmelden</button>`; $("#reLogin").onclick = login; return; }
+    v.innerHTML = errBox(e) + `<button class="btn" onclick="location.reload()">Neu laden</button>`;
+  }
+}
+window.addEventListener("hashchange", render);
+
+/* ---------- Ansicht: Einstellungen ---------- */
+function renderSettings() {
+  setChrome("Einstellungen", configured() && loggedIn() ? "#/" : null);
+  const acc = store.get("account");
+  $("#view").innerHTML = `
+    ${configured() && loggedIn() ? `<div class="banner">Angemeldet${acc ? " als <b>" + esc(acc) + "</b>" : ""} bei <code>${esc(cfg.env)}</code></div>` : ""}
+    <div class="card">
+      <h2>Verbindung</h2>
+      <label class="field"><span>Umgebungs-URL</span><input id="sEnv" type="url" placeholder="https://deinefirma.crm4.dynamics.com" value="${esc(store.get("env"))}"></label>
+      <label class="field"><span>Anwendungs-ID (Client-ID) der App-Registrierung</span><input id="sClient" class="mono" placeholder="00000000-0000-0000-0000-000000000000" value="${esc(store.get("clientId"))}"></label>
+      <label class="field"><span>Mandant (Tenant-ID oder Domain, leer = beliebiges Arbeits-/Schulkonto)</span><input id="sTenant" placeholder="organizations" value="${esc(store.get("tenant"))}"></label>
+      <div class="row">
+        <button class="btn btn-primary" id="sLogin">${loggedIn() ? "Speichern und neu anmelden" : "Speichern und anmelden"}</button>
+        ${loggedIn() ? `<button class="btn btn-danger" id="sLogout">Abmelden</button>` : ""}
+      </div>
+    </div>
+    <div class="card small">
+      <h2>Einmalige Einrichtung in Microsoft Entra</h2>
+      <ol class="steps">
+        <li>Im <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">Entra Admin Center</a> unter <b>App-Registrierungen → Neue Registrierung</b> eine App anlegen.</li>
+        <li>Als Plattform <b>Single-Page-Anwendung (SPA)</b> wählen und diese Umleitungs-URI eintragen:<br>
+          <code id="ruri">${esc(redirectUri())}</code> <button class="btn btn-small" id="copyUri">Kopieren</button></li>
+        <li>Unter <b>API-Berechtigungen → Berechtigung hinzufügen → Dynamics CRM</b> die delegierte Berechtigung <code>user_impersonation</code> hinzufügen (ggf. Administratorzustimmung erteilen).</li>
+        <li>Die <b>Anwendungs-ID (Client-ID)</b> oben eintragen. Die Umgebungs-URL steht im <a href="https://admin.powerplatform.microsoft.com/environments" target="_blank" rel="noopener">Power Platform Admin Center</a> bei der Umgebung.</li>
+      </ol>
+      <p class="muted">Es gibt keinen eigenen Server: Die Seite spricht direkt mit Microsoft. Anmeldedaten bleiben nur in diesem Browser.
+        Du siehst und änderst nur, was deine Sicherheitsrollen in Dataverse erlauben.</p>
+    </div>`;
+  $("#copyUri").onclick = () => navigator.clipboard?.writeText(redirectUri()).then(() => toast("Kopiert"));
+  $("#sLogin").onclick = () => {
+    let env = $("#sEnv").value.trim().replace(/\/+$/, "").replace(/\/api\/data.*$/i, "");
+    if (env && !/^https?:\/\//i.test(env)) env = "https://" + env;
+    const client = $("#sClient").value.trim();
+    if (!/^https:\/\/[^/]+$/i.test(env)) return toast("Bitte eine gültige Umgebungs-URL angeben, z. B. https://deinefirma.crm4.dynamics.com", 5000);
+    if (!/^[0-9a-f-]{36}$/i.test(client)) return toast("Die Anwendungs-ID ist eine GUID wie 1234abcd-….", 5000);
+    if (env !== cfg.env) logout();
+    store.set("env", env); store.set("clientId", client); store.set("tenant", $("#sTenant").value.trim());
+    login();
+  };
+  $("#sLogout")?.addEventListener("click", () => { logout(); toast("Abgemeldet"); renderSettings(); });
+}
+
+/* ---------- Ansicht: Tabellen ---------- */
+let tableFilter = store.get("tableFilter", "fav");
+async function renderTables(seq) {
+  setChrome("Dataverse");
+  const v = $("#view"); v.innerHTML = spinner("Tabellen werden geladen …");
+  const list = await loadTables(); if (seq !== renderSeq) return;
+  const favs = new Set(store.json("favs:" + cfg.env, []));
+  if (tableFilter === "fav" && !favs.size) tableFilter = "custom";
+  v.innerHTML = `
+    <div class="row" style="margin-bottom:12px">
+      <input id="tSearch" class="grow" type="search" placeholder="Tabelle suchen …" autocomplete="off">
+      <div class="seg" id="tSeg">
+        <button data-f="fav">★ Favoriten</button><button data-f="custom">Eigene</button><button data-f="all">Alle</button>
+      </div>
+      <button class="btn btn-small" id="tReload" title="Tabellenliste neu laden">↻</button>
+    </div>
+    <div class="tables" id="tList"></div>
+    <p class="muted small" id="tInfo"></p>`;
+  const draw = () => {
+    const q = $("#tSearch").value.trim().toLowerCase();
+    $$("#tSeg button").forEach((b) => b.classList.toggle("on", b.dataset.f === tableFilter));
+    let rows = list;
+    if (q) rows = rows.filter((t) => (t.plural + " " + t.name + " " + t.ln).toLowerCase().includes(q));
+    else if (tableFilter === "fav") rows = rows.filter((t) => favs.has(t.ln));
+    else if (tableFilter === "custom") rows = rows.filter((t) => t.custom);
+    $("#tList").innerHTML = rows.map((t) => `
+      <a class="tcard" href="#/t/${encodeURIComponent(t.ln)}">
+        <span class="tname"><b>${esc(t.plural)}</b><small class="mono">${esc(t.ln)}</small></span>
+        <button class="star ${favs.has(t.ln) ? "on" : ""}" data-ln="${esc(t.ln)}" aria-label="Favorit" title="Favorit">${favs.has(t.ln) ? "★" : "☆"}</button>
+      </a>`).join("") || `<p class="muted">Keine Tabellen gefunden${tableFilter === "custom" && !q ? " – unter „Alle“ stehen auch die Standardtabellen" : ""}.</p>`;
+    $("#tInfo").textContent = `${rows.length} von ${list.length} Tabellen`;
+  };
+  $("#tSearch").addEventListener("input", draw);
+  $("#tSeg").addEventListener("click", (e) => { const f = e.target.closest("button")?.dataset.f; if (f) { tableFilter = f; store.set("tableFilter", f); draw(); } });
+  $("#tList").addEventListener("click", (e) => {
+    const s = e.target.closest(".star"); if (!s) return;
+    e.preventDefault(); e.stopPropagation();
+    favs.has(s.dataset.ln) ? favs.delete(s.dataset.ln) : favs.add(s.dataset.ln);
+    store.set("favs:" + cfg.env, JSON.stringify([...favs])); draw();
+  });
+  $("#tReload").onclick = async () => { clearCaches(); render(); };
+  draw();
+}
+
+/* ---------- Ansicht: Datensätze ---------- */
+const listState = {};
+function defaultCols(m) {
+  const pick = [m.pname, ...m.cols.filter((c) => c.custom && !c.primaryName && c.type !== "Memo").slice(0, 4).map((c) => c.ln), "modifiedon"];
+  return [...new Set(pick)].filter((ln) => ln && m.col[ln]);
+}
+function buildQuery(m, st, cols) {
+  const sel = [...new Set([m.pid, ...cols.map((ln) => m.col[ln].sel)])];
+  const f = [];
+  if (st.search && m.pname) f.push(`contains(${m.pname},'${odStr(st.search)}')`);
+  if (st.onlyActive && m.col.statecode) f.push("statecode eq 0");
+  if (st.filter) f.push(`(${st.filter})`);
+  let q = `${m.set}?$select=${sel.join(",")}&$count=true`;
+  if (f.length) q += "&$filter=" + encodeURIComponent(f.join(" and "));
+  if (st.sort && m.col[st.sort.col]) q += `&$orderby=${m.col[st.sort.col].sel} ${st.sort.dir}`;
+  return q;
+}
+async function renderList(ln, seq) {
+  const v = $("#view"); setChrome("…", "#/"); v.innerHTML = spinner();
+  const m = await tableMeta(ln); if (seq !== renderSeq) return;
+  setChrome(m.plural, "#/");
+  const st = (listState[ln] ||= { search: "", filter: "", onlyActive: !!m.col.statecode, sort: { col: "modifiedon", dir: "desc" } });
+  let cols = store.json(`cols:${cfg.env}:${ln}`, null)?.filter((c) => m.col[c]); if (!cols?.length) cols = defaultCols(m);
+  v.innerHTML = `
+    <div class="row" style="margin-bottom:10px">
+      <input id="lSearch" class="grow" type="search" placeholder="${esc(m.pname ? "In „" + (m.col[m.pname]?.name || m.pname) + "“ suchen …" : "Suche nicht verfügbar")}" value="${esc(st.search)}" ${m.pname ? "" : "disabled"}>
+      ${m.col.statecode ? `<label class="row small" style="gap:6px"><input type="checkbox" id="lActive" ${st.onlyActive ? "checked" : ""}> nur aktive</label>` : ""}
+      <a class="btn btn-primary" href="#/t/${encodeURIComponent(ln)}/new">＋ Neu</a>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn btn-small" id="lCols">Spalten</button>
+      <button class="btn btn-small" id="lAdv">${st.filter ? "Filter (aktiv)" : "Filter"}</button>
+      <a class="btn btn-small" href="#/t/${encodeURIComponent(ln)}/chart">📊 Auswertung</a>
+      <button class="btn btn-small" id="lCsv">CSV-Export</button>
+      <span class="muted small grow" id="lCount" style="text-align:right"></span>
+    </div>
+    <div id="lAdvBox" class="card ${st.filter ? "" : "hidden"}">
+      <label class="field"><span>OData-Filter (wie bei <code>$filter</code>), z. B. <code>createdon ge 2026-01-01</code></span>
+        <input id="lFilter" class="mono" value="${esc(st.filter)}" placeholder="revenue gt 1000 and statuscode eq 1"></label>
+      <div class="row"><button class="btn btn-small btn-primary" id="lApply">Anwenden</button><button class="btn btn-small" id="lClear">Zurücksetzen</button></div>
+    </div>
+    <div id="lErr"></div>
+    <div class="tablewrap"><table class="data"><thead><tr></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn hidden" id="lMore">Mehr laden</button></div>`;
+  let rows = [], next = null, loading = false;
+  const head = () => {
+    $("thead tr", v).innerHTML = cols.map((c) => {
+      const col = m.col[c], s = st.sort?.col === c ? `<span class="sortmark">${st.sort.dir === "asc" ? "▲" : "▼"}</span>` : "";
+      return `<th data-col="${esc(c)}" class="${NUMERIC.has(col.type) ? "num" : ""}">${esc(col.name)} ${s}</th>`;
+    }).join("");
+  };
+  const body = (append) => {
+    const html = append.map((r) => `<tr data-id="${esc(r[m.pid])}">${cols.map((c) => {
+      const col = m.col[c], t = display(r, col);
+      return `<td class="${NUMERIC.has(col.type) ? "num" : ""}" title="${esc(t)}">${esc(t)}</td>`;
+    }).join("")}</tr>`).join("");
+    $("tbody", v).insertAdjacentHTML("beforeend", html);
+  };
+  const load = async (reset) => {
+    if (loading) return; loading = true;
+    const myseq = renderSeq;
+    $("#lErr").innerHTML = "";
+    if (reset) { rows = []; next = null; $("tbody", v).innerHTML = `<tr><td colspan="${cols.length}">${spinner()}</td></tr>`; head(); }
+    try {
+      const d = await dvJson(reset ? buildQuery(m, st, cols) : next, { headers: { Prefer: 'odata.include-annotations="*",odata.maxpagesize=50' } });
+      if (myseq !== renderSeq) return;
+      if (reset) $("tbody", v).innerHTML = "";
+      rows.push(...d.value); body(d.value); next = d["@odata.nextLink"] || null;
+      if (reset) { const n = d["@odata.count"]; $("#lCount").textContent = n === undefined ? "" : (n >= 5000 && next ? "über 5.000 Einträge" : `${nf.format(n)} Einträge`); }
+      if (!rows.length) $("tbody", v).innerHTML = `<tr><td colspan="${cols.length}" class="muted">Keine Einträge gefunden.</td></tr>`;
+      $("#lMore").classList.toggle("hidden", !next);
+    } catch (e) {
+      if (e.needLogin) throw e;
+      if (reset) $("tbody", v).innerHTML = "";
+      $("#lErr").innerHTML = errBox(e);
+    } finally { loading = false; }
+  };
+  let t = null;
+  $("#lSearch").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { st.search = e.target.value.trim(); load(true); }, 350); });
+  $("#lActive")?.addEventListener("change", (e) => { st.onlyActive = e.target.checked; load(true); });
+  $("#lAdv").onclick = () => $("#lAdvBox").classList.toggle("hidden");
+  $("#lApply").onclick = () => { st.filter = $("#lFilter").value.trim(); $("#lAdv").textContent = st.filter ? "Filter (aktiv)" : "Filter"; load(true); };
+  $("#lClear").onclick = () => { $("#lFilter").value = ""; st.filter = ""; $("#lAdv").textContent = "Filter"; load(true); };
+  $("#lMore").onclick = () => load(false);
+  $("thead", v).addEventListener("click", (e) => {
+    const c = e.target.closest("th")?.dataset.col; if (!c) return;
+    st.sort = { col: c, dir: st.sort?.col === c && st.sort.dir === "asc" ? "desc" : "asc" }; load(true);
+  });
+  $("tbody", v).addEventListener("click", (e) => { const id = e.target.closest("tr")?.dataset.id; if (id) location.hash = `#/t/${encodeURIComponent(ln)}/r/${id}`; });
+  $("#lCols").onclick = () => pickColumns(m, cols, (sel) => { cols = sel; store.set(`cols:${cfg.env}:${ln}`, JSON.stringify(cols)); load(true); });
+  $("#lCsv").onclick = () => exportCsv(m, cols, rows);
+  await load(true);
+}
+function pickColumns(m, current, done) {
+  const d = $("#dlg"); const cur = new Set(current);
+  const order = [...current, ...m.cols.map((c) => c.ln).filter((c) => !cur.has(c))];
+  d.innerHTML = `<h2 style="margin-top:0">Spalten wählen</h2>
+    <input type="search" id="cSearch" placeholder="Spalte suchen …">
+    <div class="checklist" id="cList">${order.map((c) => `<label data-s="${esc((m.col[c].name + " " + c).toLowerCase())}"><input type="checkbox" value="${esc(c)}" ${cur.has(c) ? "checked" : ""}> ${esc(m.col[c].name)} <span class="muted mono">${esc(c)}</span></label>`).join("")}</div>
+    <div class="row"><button class="btn btn-primary" id="cOk">Übernehmen</button><button class="btn" id="cReset">Standard</button><button class="btn btn-ghost" id="cCancel">Abbrechen</button></div>`;
+  d.showModal();
+  $("#cSearch", d).addEventListener("input", (e) => { const q = e.target.value.toLowerCase(); $$("#cList label", d).forEach((l) => l.classList.toggle("hidden", !l.dataset.s.includes(q))); });
+  $("#cCancel", d).onclick = () => d.close();
+  $("#cReset", d).onclick = () => { d.close(); done(defaultCols(m)); };
+  $("#cOk", d).onclick = () => { const sel = $$("#cList input:checked", d).map((i) => i.value); if (!sel.length) return toast("Mindestens eine Spalte wählen."); d.close(); done(sel); };
+}
+function exportCsv(m, cols, rows) {
+  if (!rows.length) return toast("Keine Daten geladen.");
+  const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const lines = [cols.map((c) => q(m.col[c].name)).join(";"), ...rows.map((r) => cols.map((c) => q(display(r, m.col[c]))).join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = `${m.ln}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`${rows.length} geladene Zeilen exportiert`);
+}
+
+/* ---------- Ansicht: Datensatz (anzeigen, anlegen, bearbeiten) ---------- */
+const pad = (n) => String(n).padStart(2, "0");
+const localYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localYmdHm = (d) => `${localYmd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function toInput(c, raw) {
+  if (raw === null || raw === undefined) return "";
+  if (c.type === "DateTime") {
+    const dateOnly = c.dt?.format === "DateOnly", beh = c.dt?.behavior;
+    if (beh === "DateOnly" || (beh === "TimeZoneIndependent")) return dateOnly ? String(raw).slice(0, 10) : String(raw).slice(0, 16);
+    const d = new Date(raw); return dateOnly ? localYmd(d) : localYmdHm(d);
+  }
+  return String(raw);
+}
+function fromInput(c, s) {
+  if (s === "" || s === null) return null;
+  switch (c.type) {
+    case "Integer": case "BigInt": case "Picklist": return parseInt(s, 10);
+    case "Decimal": case "Double": case "Money": return parseFloat(String(s).replace(",", "."));
+    case "Boolean": return s === "true";
+    case "DateTime": {
+      const dateOnly = c.dt?.format === "DateOnly", beh = c.dt?.behavior;
+      if (beh === "DateOnly") return s.slice(0, 10);
+      if (beh === "TimeZoneIndependent") return dateOnly ? s + "T00:00:00Z" : s + ":00Z";
+      return dateOnly ? new Date(s + "T00:00").toISOString() : new Date(s).toISOString();
+    }
+    default: return s;
+  }
+}
+function fieldHtml(c, row, isNew) {
+  const raw = row ? row[c.sel] : null, val = toInput(c, raw), id = "f_" + c.ln;
+  const req = c.required ? ' <span class="req" title="Pflichtfeld">*</span>' : "";
+  const wide = c.type === "Memo" ? " wide" : "";
+  const labelOpen = `<label class="field${wide}" data-ln="${esc(c.ln)}"><span>${esc(c.name)}${req}</span>`;
+  switch (c.type) {
+    case "Memo": return `${labelOpen}<textarea id="${id}">${esc(val)}</textarea></label>`;
+    case "Integer": case "BigInt": return `${labelOpen}<input id="${id}" type="number" step="1" value="${esc(val)}"></label>`;
+    case "Decimal": case "Double": case "Money": return `${labelOpen}<input id="${id}" type="number" step="any" value="${esc(val)}"></label>`;
+    case "Boolean": return `${labelOpen}<select id="${id}"><option value=""></option><option value="true" ${raw === true ? "selected" : ""}>Ja</option><option value="false" ${raw === false ? "selected" : ""}>Nein</option></select></label>`;
+    case "DateTime": return `${labelOpen}<input id="${id}" type="${c.dt?.format === "DateOnly" ? "date" : "datetime-local"}" value="${esc(val)}"></label>`;
+    case "Picklist": return `${labelOpen}<select id="${id}"><option value=""></option>${(c.options || []).map((o) => `<option value="${o.value}" ${raw === o.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`;
+    case "Lookup": case "Customer": {
+      const name = row ? (row[c.sel + FV] || (raw ? "(ohne Namen)" : "")) : "";
+      const tln = row?.[c.sel + "@Microsoft.Dynamics.CRM.lookuplogicalname"] || "";
+      return `<div class="field lookup" data-ln="${esc(c.ln)}" data-id="${esc(raw || "")}" data-target="${esc(tln)}"><label for="${id}"><span class="muted small" style="display:block;margin-bottom:4px">${esc(c.name)}${req}</span></label>
+        <div class="lk-row">${c.targets.length > 1 ? `<select class="lk-t" style="width:auto">${c.targets.map((t) => `<option value="${esc(t.ln)}" ${t.ln === tln ? "selected" : ""}>${esc(t.ln)}</option>`).join("")}</select>` : ""}
+        <input id="${id}" type="search" autocomplete="off" placeholder="Suchen …" value="${esc(name)}"></div><div class="lk-list hidden"></div></div>`;
+    }
+    default: return `${labelOpen}<input id="${id}" type="text" value="${esc(val)}"></label>`;
+  }
+}
+function wireLookup(el, c) {
+  const inp = $("input", el), list = $(".lk-list", el), sel = $(".lk-t", el);
+  let t = null, last = inp.value;
+  const target = () => sel?.value || el.dataset.target || c.targets[0].ln;
+  const search = async () => {
+    const q = inp.value.trim();
+    try {
+      const ti = await targetInfo(target());
+      let path = `${ti.set}?$select=${ti.pid},${ti.pname}&$top=15&$orderby=${ti.pname} asc`;
+      if (q) path += `&$filter=${encodeURIComponent(`contains(${ti.pname},'${odStr(q)}')`)}`;
+      const d = await dvJson(path);
+      list.innerHTML = d.value.map((r) => `<div data-id="${esc(r[ti.pid])}" data-name="${esc(r[ti.pname] ?? "")}">${esc(r[ti.pname] ?? "(ohne Namen)")}</div>`).join("") || `<div class="muted">Nichts gefunden</div>`;
+      list.classList.remove("hidden");
+    } catch (e) { list.innerHTML = `<div class="muted">${esc(e.message)}</div>`; list.classList.remove("hidden"); }
+  };
+  inp.addEventListener("focus", () => { if (inp.value === last && el.dataset.id) inp.select(); search(); });
+  inp.addEventListener("input", () => { if (!inp.value) { el.dataset.id = ""; last = ""; } clearTimeout(t); t = setTimeout(search, 300); });
+  inp.addEventListener("blur", () => setTimeout(() => { list.classList.add("hidden"); if (inp.value !== last) inp.value = last; }, 200));
+  sel?.addEventListener("change", () => { el.dataset.id = ""; inp.value = last = ""; el.dataset.target = sel.value; });
+  list.addEventListener("mousedown", (e) => {
+    const d = e.target.closest("[data-id]"); if (!d) return;
+    el.dataset.id = d.dataset.id; el.dataset.target = target(); inp.value = last = d.dataset.name || "(ohne Namen)"; list.classList.add("hidden");
+  });
+}
+async function renderRecord(ln, id, seq) {
+  const v = $("#view"); setChrome("…", `#/t/${encodeURIComponent(ln)}`); v.innerHTML = spinner();
+  const m = await tableMeta(ln); if (seq !== renderSeq) return;
+  const isNew = !id;
+  const formCols = m.cols.filter((c) => c.editable && (isNew ? c.create : c.update || c.create));
+  // Primärname zuerst, dann Pflichtfelder, dann eigene Spalten, dann der Rest
+  const rank = (c) => (c.primaryName ? 0 : c.required ? 1 : c.custom ? 2 : 3);
+  formCols.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "de"));
+  const infoCols = ["statecode", "statuscode", "ownerid", "createdon", "createdby", "modifiedon", "modifiedby"].map((c) => m.col[c]).filter(Boolean);
+  let row = null;
+  if (!isNew) {
+    const sel = [...new Set([m.pid, ...formCols.map((c) => c.sel), ...infoCols.map((c) => c.sel), ...m.cols.filter((c) => !c.editable && !c.primaryId).map((c) => c.sel)])];
+    row = await dvJson(`${m.set}(${id})?$select=${sel.join(",")}`); if (seq !== renderSeq) return;
+  }
+  const title = isNew ? `Neu: ${m.name}` : (row[m.pname] || m.name);
+  setChrome(title, `#/t/${encodeURIComponent(ln)}`);
+  const ro = isNew ? [] : m.cols.filter((c) => !formCols.includes(c) && !c.primaryId && !infoCols.includes(c) && display(row, c) !== "");
+  const editableNow = (c) => isNew || c.update;
+  v.innerHTML = `
+    <div id="rErr"></div>
+    <div class="card"><form id="rForm" class="form-grid" autocomplete="off">${formCols.map((c) => fieldHtml(c, row, isNew)).join("")}</form>
+      <div class="row" style="margin-top:6px">
+        <button class="btn btn-primary" id="rSave">${isNew ? "Anlegen" : "Speichern"}</button>
+        ${isNew ? "" : `<button class="btn btn-danger" id="rDel">Löschen</button>`}
+        <span class="grow"></span>
+        ${isNew ? "" : `<a class="btn btn-small" target="_blank" rel="noopener" href="${esc(cfg.env)}/main.aspx?pagetype=entityrecord&etn=${encodeURIComponent(ln)}&id=${encodeURIComponent(id)}">In Power Apps öffnen ↗</a>`}
+      </div></div>
+    ${isNew ? "" : `<div class="card"><h2>Details</h2><dl class="readonly-list">
+      ${[...infoCols, ...ro].map((c) => `<dt>${esc(c.name)}</dt><dd>${esc(display(row, c)) || '<span class="muted">–</span>'}</dd>`).join("")}</dl></div>`}`;
+  for (const c of formCols) {
+    if (!editableNow(c)) { const el = $(`[data-ln="${CSS.escape(c.ln)}"]`, v); $$("input,select,textarea", el).forEach((i) => (i.disabled = true)); continue; }
+    if (LOOKUPS.has(c.type)) wireLookup($(`.lookup[data-ln="${CSS.escape(c.ln)}"]`, v), c);
+  }
+  $("#rForm").addEventListener("submit", (e) => e.preventDefault());
+  $("#rSave").onclick = async () => {
+    const payload = {}, unbind = [], missing = [];
+    for (const c of formCols) {
+      if (!editableNow(c)) continue;
+      if (LOOKUPS.has(c.type)) {
+        const el = $(`.lookup[data-ln="${CSS.escape(c.ln)}"]`, v), nid = el.dataset.id || null, old = row?.[c.sel] || null;
+        if (c.required && !nid) missing.push(c.name);
+        if (nid === old && (!nid || el.dataset.target === (row?.[c.sel + "@Microsoft.Dynamics.CRM.lookuplogicalname"] || el.dataset.target))) continue;
+        const t = c.targets.find((x) => x.ln === el.dataset.target) || c.targets[0];
+        if (nid) { const ti = await targetInfo(t.ln); payload[`${t.nav}@odata.bind`] = `/${ti.set}(${nid})`; }
+        else if (old) { const ot = c.targets.find((x) => x.ln === row[c.sel + "@Microsoft.Dynamics.CRM.lookuplogicalname"]) || t; unbind.push(ot.nav); }
+        continue;
+      }
+      const s = $("#f_" + CSS.escape(c.ln)).value;
+      let nv; try { nv = fromInput(c, s.trim ? (c.type === "Memo" || c.type === "String" ? s : s.trim()) : s); } catch { return toast(`„${c.name}“ ist ungültig.`); }
+      if (typeof nv === "number" && Number.isNaN(nv)) return toast(`„${c.name}“ ist keine gültige Zahl.`);
+      if (c.required && (nv === null || nv === "")) missing.push(c.name);
+      const old = row ? row[c.sel] ?? null : null;
+      if (isNew ? nv !== null : toInput(c, old) !== toInput(c, nv) && !(old === null && nv === "")) payload[c.ln] = nv === "" ? null : nv;
+    }
+    if (missing.length && isNew) return toast("Bitte ausfüllen: " + missing.join(", "), 5000);
+    if (!isNew && !Object.keys(payload).length && !unbind.length) return toast("Keine Änderungen.");
+    const btn = $("#rSave"); btn.disabled = true; $("#rErr").innerHTML = "";
+    try {
+      if (isNew) {
+        const d = await dvJson(`${m.set}?$select=${m.pid}`, { method: "POST", json: payload, headers: { Prefer: "return=representation" } });
+        toast("Angelegt"); location.replace(`#/t/${encodeURIComponent(ln)}/r/${d[m.pid]}`);
+      } else {
+        if (Object.keys(payload).length) await dv(`${m.set}(${id})`, { method: "PATCH", json: payload, headers: { "If-Match": "*" } });
+        for (const nav of unbind) await dv(`${m.set}(${id})/${nav}/$ref`, { method: "DELETE" });
+        toast("Gespeichert"); render();
+      }
+    } catch (e) {
+      if (e.needLogin) return login();
+      $("#rErr").innerHTML = errBox(e); window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally { btn.disabled = false; }
+  };
+  $("#rDel")?.addEventListener("click", async () => {
+    if (!confirm(`„${title}“ wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    try { await dv(`${m.set}(${id})`, { method: "DELETE" }); toast("Gelöscht"); location.replace(`#/t/${encodeURIComponent(ln)}`); }
+    catch (e) { $("#rErr").innerHTML = errBox(e); }
+  });
+}
+
+/* ---------- Ansicht: Auswertung ---------- */
+const chartState = {};
+const xmlEsc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+async function renderChart(ln, seq) {
+  const v = $("#view"); setChrome("…", `#/t/${encodeURIComponent(ln)}`); v.innerHTML = spinner();
+  const m = await tableMeta(ln); if (seq !== renderSeq) return;
+  setChrome(`Auswertung: ${m.plural}`, `#/t/${encodeURIComponent(ln)}`);
+  const groupCols = m.cols.filter((c) => GROUPABLE.has(c.type) && !c.primaryId);
+  const numCols = m.cols.filter((c) => NUMERIC.has(c.type) && !c.ln.endsWith("_base"));
+  const st = (chartState[ln] ||= { group: (m.col.statuscode ? "statuscode" : groupCols.find((c) => c.type === "Picklist")?.ln) || (m.col.createdon ? "createdon" : groupCols[0]?.ln) || "", grain: "month",
+    measure: "count", onlyActive: false, view: "chart" });
+  v.innerHTML = `
+    <div class="card">
+      <div class="row">
+        <label class="field grow"><span>Gruppieren nach</span><select id="cGroup">${groupCols.map((c) => `<option value="${esc(c.ln)}" ${c.ln === st.group ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+        <label class="field" id="cGrainBox"><span>Zeitraster</span><select id="cGrain"><option value="month">Monat</option><option value="quarter">Quartal</option><option value="year">Jahr</option></select></label>
+        <label class="field grow"><span>Wert</span><select id="cMeasure"><option value="count">Anzahl Einträge</option>
+          ${numCols.map((c) => `<option value="sum:${esc(c.ln)}">Summe ${esc(c.name)}</option><option value="avg:${esc(c.ln)}">Durchschnitt ${esc(c.name)}</option>`).join("")}</select></label>
+      </div>
+      <div class="row">
+        ${m.col.statecode ? `<label class="row small" style="gap:6px"><input type="checkbox" id="cActive" ${st.onlyActive ? "checked" : ""}> nur aktive Einträge</label>` : ""}
+        <span class="grow"></span>
+        <div class="seg" id="cView"><button data-v="chart">Diagramm</button><button data-v="table">Tabelle</button></div>
+      </div>
+    </div>
+    <div id="cOut"></div>`;
+  $("#cGrain").value = st.grain; $("#cMeasure").value = st.measure;
+  if (!groupCols.length) { $("#cOut").innerHTML = `<p class="muted">Diese Tabelle hat keine Spalten, nach denen sich gruppieren lässt.</p>`; return; }
+  const run = async () => {
+    const out = $("#cOut"), g = m.col[st.group];
+    $("#cGrainBox").classList.toggle("hidden", g.type !== "DateTime");
+    $$("#cView button").forEach((b) => b.classList.toggle("on", b.dataset.v === st.view));
+    out.innerHTML = spinner("Wird berechnet …");
+    const myseq = renderSeq;
+    const [agg, mcol] = st.measure === "count" ? ["count", m.pid] : st.measure.split(":");
+    const filter = st.onlyActive && m.col.statecode ? `<filter><condition attribute="statecode" operator="eq" value="0"/></filter>` : "";
+    const val = `<attribute name="${xmlEsc(mcol)}" alias="v" aggregate="${agg === "count" ? "count" : agg}"/>`;
+    const isDate = g.type === "DateTime";
+    const groups = isDate
+      ? `<attribute name="${xmlEsc(g.ln)}" alias="y" groupby="true" dategrouping="year"/>` + (st.grain !== "year" ? `<attribute name="${xmlEsc(g.ln)}" alias="p" groupby="true" dategrouping="${st.grain}"/>` : "")
+      : `<attribute name="${xmlEsc(g.ln)}" alias="g" groupby="true"/>`;
+    const fetchXml = (body) => `<fetch aggregate="true"><entity name="${xmlEsc(m.ln)}">${body}${filter}</entity></fetch>`;
+    try {
+      const [d, tot] = await Promise.all([
+        dvJson(`${m.set}?fetchXml=${encodeURIComponent(fetchXml(val + groups))}`),
+        dvJson(`${m.set}?fetchXml=${encodeURIComponent(fetchXml(val))}`),
+      ]);
+      if (myseq !== renderSeq) return;
+      const measureName = $("#cMeasure").selectedOptions[0].textContent;
+      let items;
+      if (isDate) {
+        const raw = d.value.filter((r) => r.y != null).map((r) => ({ y: r.y, p: st.grain === "year" ? 1 : r.p, v: r.v ?? 0 }));
+        const empty = d.value.filter((r) => r.y == null).reduce((s, r) => s + (r.v ?? 0), 0);
+        items = fillTime(raw, st.grain, agg);
+        if (empty && agg !== "avg") items.push({ label: "(ohne Datum)", v: empty, empty: true });
+      } else {
+        items = d.value.map((r) => ({ label: r["g" + FV] ?? (r.g == null ? "(leer)" : typeof r.g === "boolean" ? (r.g ? "Ja" : "Nein") : String(r.g)), v: r.v ?? 0 }))
+          .sort((a, b) => b.v - a.v);
+        if (items.length > 20) {
+          const rest = items.slice(19);
+          items = items.slice(0, 19);
+          if (agg !== "avg") items.push({ label: `Weitere (${rest.length})`, v: rest.reduce((s, r) => s + r.v, 0) });
+        }
+      }
+      const total = tot.value[0]?.v ?? 0;
+      out.innerHTML = `<div class="kpis"><div class="kpi"><div class="v">${nf.format(total)}</div><div class="l">${esc(measureName)} gesamt</div></div>
+          <div class="kpi"><div class="v">${nf.format(items.filter((i) => !i.empty && !i.filled).length)}</div><div class="l">Gruppen</div></div></div>
+        <div class="card">${!items.length ? `<p class="muted">Keine Daten.</p>` : st.view === "table" ? tableView(items, g.name, measureName) : isDate ? columnChart(items, measureName) : barChart(items, measureName)}</div>`;
+      wireTips(out);
+    } catch (e) {
+      if (e.needLogin) throw e;
+      out.innerHTML = errBox(e) + (/50000|AggregateQueryRecordLimit/i.test(e.message) ? `<p class="muted small">Dataverse wertet höchstens 50.000 Einträge auf einmal aus. Schränke die Daten z. B. mit „nur aktive“ ein.</p>` : "");
+    }
+  };
+  $("#cGroup").onchange = (e) => { st.group = e.target.value; run(); };
+  $("#cGrain").onchange = (e) => { st.grain = e.target.value; run(); };
+  $("#cMeasure").onchange = (e) => { st.measure = e.target.value; run(); };
+  $("#cActive")?.addEventListener("change", (e) => { st.onlyActive = e.target.checked; run(); });
+  $("#cView").onclick = (e) => { const x = e.target.closest("button")?.dataset.v; if (x) { st.view = x; run(); } };
+  await run();
+}
+function fillTime(raw, grain, agg) {
+  if (!raw.length) return [];
+  const per = grain === "month" ? 12 : grain === "quarter" ? 4 : 1;
+  const idx = (r) => r.y * per + (r.p - 1);
+  const map = new Map(raw.map((r) => [idx(r), r.v]));
+  const keys = [...map.keys()], lo = Math.min(...keys), hi = Math.max(...keys);
+  if (hi - lo > 600) return raw.sort((a, b) => idx(a) - idx(b)).map((r) => ({ label: tLabel(Math.floor(idx(r) / per), idx(r) % per, grain), v: r.v }));
+  const out = [];
+  for (let k = lo; k <= hi; k++) out.push({ label: tLabel(Math.floor(k / per), k % per, grain), v: map.has(k) ? map.get(k) : agg === "avg" ? null : 0, filled: !map.has(k) });
+  return out;
+}
+const tLabel = (y, p, grain) => grain === "month" ? `${MONTHS[p]} ${y}` : grain === "quarter" ? `Q${p + 1} ${y}` : String(y);
+function niceMax(x) { if (x <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(x))); const f = x / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+function barChart(items, measure) {
+  const max = Math.max(...items.map((i) => Math.abs(i.v || 0)), 0) || 1;
+  return `<div class="hbars">${items.map((i) => `<div class="hit" data-tip="${esc(i.label)}: ${esc(nf.format(i.v))}">
+      <div class="lab" title="${esc(i.label)}">${esc(i.label)}</div>
+      <div class="track"><div class="bar" style="width:${(Math.max(i.v, 0) / max) * 100}%"></div></div>
+      <div class="val">${nf.format(i.v)}</div></div>`).join("")}</div>
+    <p class="muted small" style="margin-bottom:0">${esc(measure)}</p>`;
+}
+function columnChart(items, measure) {
+  const max = niceMax(Math.max(...items.map((i) => i.v || 0), 0));
+  const ticks = [0, .25, .5, .75, 1].map((f) => `<div class="gl" style="bottom:${f * 100}%"><span>${nf.format(max * f)}</span></div>`).join("");
+  const every = Math.ceil(items.length / 12);
+  return `<div class="cols">${ticks}${items.map((i) => `<div class="col" data-tip="${esc(i.label)}: ${i.v === null ? "keine Daten" : esc(nf.format(i.v))}">
+      ${i.v ? `<div class="bar" style="height:${(Math.max(i.v, 0) / max) * 100}%"></div>` : ""}</div>`).join("")}</div>
+    <div class="xlabels">${items.map((i, k) => `<span>${k % every === 0 ? esc(i.label) : ""}</span>`).join("")}</div>
+    <p class="muted small" style="margin-bottom:0">${esc(measure)}</p>`;
+}
+function tableView(items, gName, measure) {
+  return `<div class="tablewrap"><table class="data"><thead><tr><th>${esc(gName)}</th><th class="num">${esc(measure)}</th></tr></thead>
+    <tbody>${items.map((i) => `<tr style="cursor:default"><td>${esc(i.label)}</td><td class="num">${i.v === null ? "–" : nf.format(i.v)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function wireTips(root) {
+  const tip = $("#tip");
+  const show = (e) => {
+    const el = e.target.closest("[data-tip]"); if (!el) return tip.classList.add("hidden");
+    tip.textContent = el.dataset.tip; tip.classList.remove("hidden");
+    const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8), y = e.clientY - tip.offsetHeight - 10;
+    tip.style.left = x + "px"; tip.style.top = (y < 8 ? e.clientY + 16 : y) + "px";
+  };
+  root.addEventListener("mousemove", show);
+  root.addEventListener("click", show);
+  root.addEventListener("mouseleave", () => tip.classList.add("hidden"));
+}
+
+/* ---------- Start ---------- */
+(async () => {
+  await handleRedirect();
+  if (!location.hash) history.replaceState(null, "", "#/");
+  render();
+})();
+</script>
+</body>
+</html>
