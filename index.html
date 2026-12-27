@@ -216,7 +216,7 @@
 
 <script>
 "use strict";
-const APP_VERSION = "4.5.0";
+const APP_VERSION = "4.5.1";
 const GROQ_URL = "https://api.groq.com/openai/v1";
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const PREFERRED_CHAT_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct", "qwen/qwen3-32b", "openai/gpt-oss-20b"];
@@ -414,7 +414,7 @@ const colonyLabel = (id, colonies) => !id ? GENERAL_NAME : (colonies.find(c => c
 const sortEntries = (a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || "");
 
 /* ---------- Groq: Transkription ---------- */
-const groqKey = () => settings.get("groqKey").trim();
+const groqKey = () => settings.get("groqKey").replace(/[^\x21-\x7e]/g, ""); // unsichtbare Zeichen vom Kopieren entfernen
 async function groqError(res) {
   let detail = "";
   try { detail = (await res.json())?.error?.message || ""; } catch {}
@@ -441,16 +441,31 @@ function extFor(type, fallbackName) {
 async function transcribe(blob, fileName) {
   if (!groqKey()) throw new Error("Kein Groq-Schlüssel hinterlegt. Bitte in den Einstellungen eintragen.");
   if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`Die Datei ist ${(blob.size / 1048576).toFixed(1)} MB groß. Erlaubt sind höchstens 25 MB.`);
+  // Ton zuerst vollständig in den Speicher lesen: Safari kann gespeicherte Aufnahmen sonst teils nicht hochladen
+  let audio;
+  try { audio = new Blob([await blob.arrayBuffer()], { type: blob.type }); }
+  catch (e) { throw new Error(`Die gespeicherte Tondatei lässt sich auf diesem Gerät nicht lesen (${e?.name || "Fehler"}). Bitte die App ganz schließen, neu öffnen und erneut versuchen. Die Notiz nicht löschen.`); }
+  if (!audio.size) throw new Error("Die gespeicherte Tondatei ist leer.");
   const fd = new FormData();
-  fd.append("file", blob, extFor(blob.type || "", fileName));
+  fd.append("file", audio, extFor(blob.type || "", fileName));
   fd.append("model", settings.get("model", "whisper-large-v3"));
   fd.append("language", "de");
   fd.append("temperature", "0");
   fd.append("response_format", "json");
   fd.append("prompt", await buildPrompt());
   let res;
-  try { res = await fetch(GROQ_URL + "/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + groqKey() }, body: fd }); }
-  catch { throw new Error("Keine Verbindung zum Transkriptionsdienst. Die Aufnahme ist gespeichert und kann später erneut gesendet werden."); }
+  for (let attempt = 0; !res; attempt++) {
+    try { res = await fetch(GROQ_URL + "/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + groqKey() }, body: fd }); }
+    catch (e) {
+      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
+      let reachable = false;
+      try { await fetch(GROQ_URL + "/models", { headers: { Authorization: "Bearer " + groqKey() } }); reachable = true; } catch {}
+      const info = `${(audio.size / 1048576).toFixed(1)} MB, ${e?.message || "unbekannter Fehler"}`;
+      throw new Error(reachable
+        ? `Groq ist erreichbar, aber das Hochladen der Aufnahme bricht ab (${info}). Bitte in einem anderen Netz versuchen. Die Aufnahme bleibt gespeichert.`
+        : `Keine Verbindung zum Transkriptionsdienst (${info}). Die Aufnahme ist gespeichert und kann später erneut gesendet werden.`);
+    }
+  }
   if (!res.ok) throw await groqError(res);
   return ((await res.json()).text || "").trim();
 }
@@ -1115,7 +1130,7 @@ async function renderDetail(id) {
     html += `<div class="banner"><span class="spinner"></span> Wird transkribiert…</div>`;
   } else if (r.status === "error") {
     html += `<div class="banner err"><strong>Transkription fehlgeschlagen.</strong><br>${esc(r.error)}
-      ${r.audio ? `<div class="row" style="margin-top:10px"><button class="btn-primary" id="retry">Erneut versuchen</button></div>` : `<p class="small" style="margin:8px 0 0">${esc(NO_AUDIO_MSG)}</p>`}</div>`;
+      ${r.audio ? `<div class="row" style="margin-top:10px"><button class="btn-primary" id="retry">Erneut versuchen</button><button id="saveAudio">Aufnahme sichern</button></div>` : `<p class="small" style="margin:8px 0 0">${esc(NO_AUDIO_MSG)}</p>`}</div>`;
   } else {
     // Auswertung
     if (analyzing) html += `<div class="banner"><span class="spinner"></span> Die KI wertet die Notiz aus…</div>`;
@@ -1190,6 +1205,16 @@ async function renderDetail(id) {
   $("#delete")?.addEventListener("click", async () => {
     if (!confirm("Diese Notiz endgültig löschen? Bereits übernommene Einträge bleiben erhalten.")) return;
     await del("recordings", id); toast("Gelöscht"); updateBadges(); location.hash = "#/";
+  });
+  $("#saveAudio")?.addEventListener("click", async () => {
+    let file;
+    try { file = new File([await r.audio.arrayBuffer()], extFor(r.audio.type || "", r.fileName), { type: r.audio.type || "audio/mp4" }); }
+    catch { toast("Die Tondatei lässt sich auf diesem Gerät nicht lesen.", 4000); return; }
+    if (/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   });
   $("#retry")?.addEventListener("click", async () => {
     busy.add(id); renderDetail(id);
